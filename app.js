@@ -118,26 +118,35 @@
       barra.style.width = `${(video.currentTime / d) * 100}%`;
       if (!video.paused) raf = requestAnimationFrame(atualiza);
     };
-    const estado = (gravando) => {
-      reel.classList.toggle('is-rec', gravando);
-      btn.setAttribute('aria-pressed', String(gravando));
-      btn.textContent = gravando ? '■ Parar' : '● Gravar';
+    // Toca sozinho (sem som) quando aparece; o botão liga e desliga o som.
+    const rotulo = () => {
+      const comSom = !video.paused && !video.muted;
+      reel.classList.toggle('is-rec', !video.paused);
+      reel.classList.toggle('is-som', comSom);
+      btn.setAttribute('aria-pressed', String(comSom));
+      btn.textContent = comSom ? '■ Silenciar' : '▶ Ouvir com som';
     };
-    video.addEventListener('play', () => { estado(true); cancelAnimationFrame(raf); atualiza(); });
-    video.addEventListener('pause', () => { estado(false); cancelAnimationFrame(raf); });
-    // "Gravar" toca o Reels de verdade, com som (o toque libera o áudio no celular)
+    const tocar = () => { const p = video.play(); if (p) p.catch(() => rotulo()); };
+    video.addEventListener('play', () => { rotulo(); cancelAnimationFrame(raf); atualiza(); });
+    video.addEventListener('pause', () => { rotulo(); cancelAnimationFrame(raf); });
+    video.addEventListener('volumechange', rotulo);
     btn.addEventListener('click', () => {
-      if (video.paused) {
+      if (video.paused || video.muted) {
         $$('.media video').forEach((o) => { o.muted = true; });
         video.muted = false;
         const p = video.play();
-        if (p) p.catch(() => { video.muted = true; video.play().catch(() => {}); });
+        if (p) p.catch(() => { video.muted = true; tocar(); });
       } else {
-        video.pause();
+        video.muted = true;
       }
     });
-    // pausa sozinho quando sai da tela
-    new IntersectionObserver(([e]) => { if (!e.isIntersecting && !video.paused) video.pause(); }, { threshold: 0.2 }).observe(video);
+    // tocar na tela também dá play (modo economia de bateria do iPhone bloqueia o automático)
+    $('.reel__screen', reel).addEventListener('click', () => { if (video.paused) tocar(); });
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !reduce) { if (video.paused) tocar(); }
+      else if (!video.paused) { video.pause(); video.muted = true; }
+    }, { threshold: 0.3 }).observe(video);
+    rotulo();
   }
 
   // 3. Cidades do tráfego pago
@@ -228,7 +237,7 @@
         if (v.paused || v.muted) {
           // pausa os outros que estiverem com som
           $$('.media video').forEach((o) => { if (o !== v && !o.muted) { o.muted = true; } });
-          const r = $('.reel__video'); if (r && !r.paused) r.pause();
+          const r = $('.reel__video'); if (r) r.muted = true;
           v.muted = false; delete v.dataset.userPaused;
           const p = v.play();
           if (p) p.catch(() => { v.muted = true; v.play().catch(() => {}); });

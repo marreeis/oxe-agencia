@@ -308,8 +308,9 @@ h1, h2, h3, p { margin: 0; }
 .reel__screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, transparent 25%, transparent 55%, rgba(0,0,0,.75) 100%); transition: opacity .4s; pointer-events: none; }
 .reel__rec, .reel__hook, .reel__bar { z-index: 1; }
 .reel__hook { transition: opacity .4s, transform .4s; }
-.reel.is-rec .reel__hook { opacity: 0; transform: translateY(6px); }
-.reel.is-rec .reel__screen::after { opacity: .5; }
+.reel.is-som .reel__hook { opacity: 0; transform: translateY(6px); }
+.reel.is-som .reel__screen::after { opacity: .5; }
+.reel__screen { cursor: pointer; }
 .reel__rec { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 6px; font-size: 10px; color: #fff; }
 .reel__rec i { width: 7px; height: 7px; border-radius: 50%; background: #6B6B6B; }
 .reel.is-rec .reel__rec i { background: #FF4D3A; animation: pisca 1s steps(1) infinite; }
