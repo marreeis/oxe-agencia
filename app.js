@@ -109,24 +109,35 @@
     const btn = $('.reel__btn', reel);
     const tempo = $('.reel__time', reel);
     const barra = $('.reel__bar i', reel);
-    let timer = null;
-    let t = 0;
-    const DUR = 30; // segundos de um Reels "ideal"
+    const video = $('.reel__video', reel);
     const fmt = (s) => `00:${String(Math.floor(s)).padStart(2, '0')}`;
-    btn.addEventListener('click', () => {
-      const gravando = reel.classList.toggle('is-rec');
+    let raf = 0;
+    const atualiza = () => {
+      const d = video.duration || 1;
+      tempo.textContent = fmt(video.currentTime);
+      barra.style.width = `${(video.currentTime / d) * 100}%`;
+      if (!video.paused) raf = requestAnimationFrame(atualiza);
+    };
+    const estado = (gravando) => {
+      reel.classList.toggle('is-rec', gravando);
       btn.setAttribute('aria-pressed', String(gravando));
       btn.textContent = gravando ? '■ Parar' : '● Gravar';
-      if (gravando) {
-        timer = setInterval(() => {
-          t = (t + 0.1) % DUR;
-          tempo.textContent = fmt(t);
-          barra.style.width = `${(t / DUR) * 100}%`;
-        }, 100);
+    };
+    video.addEventListener('play', () => { estado(true); cancelAnimationFrame(raf); atualiza(); });
+    video.addEventListener('pause', () => { estado(false); cancelAnimationFrame(raf); });
+    // "Gravar" toca o Reels de verdade, com som (o toque libera o áudio no celular)
+    btn.addEventListener('click', () => {
+      if (video.paused) {
+        $$('.media video').forEach((o) => { o.muted = true; });
+        video.muted = false;
+        const p = video.play();
+        if (p) p.catch(() => { video.muted = true; video.play().catch(() => {}); });
       } else {
-        clearInterval(timer);
+        video.pause();
       }
     });
+    // pausa sozinho quando sai da tela
+    new IntersectionObserver(([e]) => { if (!e.isIntersecting && !video.paused) video.pause(); }, { threshold: 0.2 }).observe(video);
   }
 
   // 3. Cidades do tráfego pago
@@ -217,6 +228,7 @@
         if (v.paused || v.muted) {
           // pausa os outros que estiverem com som
           $$('.media video').forEach((o) => { if (o !== v && !o.muted) { o.muted = true; } });
+          const r = $('.reel__video'); if (r && !r.paused) r.pause();
           v.muted = false; delete v.dataset.userPaused;
           const p = v.play();
           if (p) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
