@@ -164,11 +164,15 @@
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
   const ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 
+  // No celular (sobretudo iPhone) o vídeo só baixa quando toca: por isso ele
+  // aparece logo com a capa (.jpg ao lado do .mp4) e o play é pedido quando entra na tela.
   const videoIO = new IntersectionObserver((entries) => {
     entries.forEach(({ target: v, isIntersecting }) => {
-      if (!v.closest('.media').classList.contains('is-loaded') || v.dataset.userPaused) return;
-      if (isIntersecting && !reduce) v.play().catch(() => {});
-      else v.pause();
+      if (v.dataset.userPaused) return;
+      if (isIntersecting && !reduce) {
+        const p = v.play();
+        if (p) p.catch(() => {}); // modo economia: fica a capa + botão de play
+      } else v.pause();
     });
   }, { threshold: 0.35 });
 
@@ -182,26 +186,42 @@
 
     if (isVideo) {
       const v = document.createElement('video');
-      v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
+      v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
+      v.setAttribute('muted', '');
       v.setAttribute('playsinline', '');
+      v.setAttribute('webkit-playsinline', '');
       v.setAttribute('aria-label', fig.querySelector('.media__tag')?.textContent || 'Vídeo');
-      v.addEventListener('loadeddata', () => { fig.classList.add('is-loaded'); videoIO.observe(v); }, { once: true });
-      v.addEventListener('error', () => v.remove(), { once: true });
+      v.poster = fig.dataset.poster || src.replace(/\.mp4$/i, '.jpg');
+      const pronto = () => fig.classList.add('is-loaded');
+      ['loadedmetadata', 'loadeddata', 'playing'].forEach((ev) => v.addEventListener(ev, pronto, { once: true }));
+      const capa = new Image();
+      capa.onload = pronto;
+      capa.src = v.poster;
+      v.addEventListener('error', () => { fig.classList.remove('is-loaded'); v.remove(); }, { once: true });
       v.src = src;
       fig.prepend(v);
+      videoIO.observe(v);
 
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'media__play';
       play.setAttribute('aria-label', 'Tocar com som');
       play.innerHTML = ICON_PLAY;
+      const icone = () => {
+        const tocandoComSom = !v.paused && !v.muted;
+        play.innerHTML = tocandoComSom ? ICON_PAUSE : ICON_PLAY;
+        play.setAttribute('aria-label', tocandoComSom ? 'Pausar' : 'Tocar com som');
+      };
+      ['play', 'pause', 'volumechange'].forEach((ev) => v.addEventListener(ev, icone));
       play.addEventListener('click', () => {
         if (v.paused || v.muted) {
-          v.muted = false; delete v.dataset.userPaused; v.play().catch(() => {});
-          play.innerHTML = ICON_PAUSE; play.setAttribute('aria-label', 'Pausar');
+          // pausa os outros que estiverem com som
+          $$('.media video').forEach((o) => { if (o !== v && !o.muted) { o.muted = true; } });
+          v.muted = false; delete v.dataset.userPaused;
+          const p = v.play();
+          if (p) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
         } else {
           v.pause(); v.dataset.userPaused = '1';
-          play.innerHTML = ICON_PLAY; play.setAttribute('aria-label', 'Tocar com som');
         }
       });
       fig.append(play);
